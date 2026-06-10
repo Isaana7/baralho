@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baralho Personalizavel</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="app">
+        <header class="topo">
+            <div>
+                <p class="rotulo">Baralho visual</p>
+                <h1>12 cartas personalizaveis</h1>
+            </div>
+            <div class="acoes">
+                <button class="botao" id="embaralhar" type="button">Embaralhar</button>
+                <button class="botao secundario" id="limpar" type="button">Limpar</button>
+            </div>
+        </header>
+
+        <section class="mesa" id="mesa" aria-label="Baralho com 12 cartas"></section>
+    </main>
+
+    <template id="modelo-carta">
+        <article class="carta">
+            <label class="imagem-carta">
+                <input class="arquivo" type="file" accept="image/*">
+                <img class="preview" alt="">
+                <span class="placeholder">Escolher imagem</span>
+            </label>
+            <div class="conteudo-carta">
+                <input class="nome" type="text" maxlength="24" aria-label="Nome da carta">
+                <select class="naipe" aria-label="Naipe da carta">
+                    <option value="espadas">♠</option>
+                    <option value="copas">♥</option>
+                    <option value="ouros">♦</option>
+                    <option value="paus">♣</option>
+                </select>
+                <span class="numero"></span>
+            </div>
+        </article>
+    </template>
+
+    <script>
+        const totalCartas = 12;
+        const mesa = document.querySelector("#mesa");
+        const modelo = document.querySelector("#modelo-carta");
+        const botaoEmbaralhar = document.querySelector("#embaralhar");
+        const botaoLimpar = document.querySelector("#limpar");
+        const chaveStorage = "baralho-personalizado";
+        const naipes = ["espadas", "copas", "ouros", "paus"];
+
+        let cartas = carregarCartas();
+
+        function criarCartasPadrao() {
+            return Array.from({ length: totalCartas }, (_, indice) => ({
+                id: crypto.randomUUID(),
+                nome: `Carta ${indice + 1}`,
+                naipe: naipes[indice % naipes.length],
+                imagem: ""
+            }));
+        }
+
+        function carregarCartas() {
+            const salvas = localStorage.getItem(chaveStorage);
+
+            if (!salvas) {
+                return criarCartasPadrao();
+            }
+
+            try {
+                const dados = JSON.parse(salvas);
+
+                if (!Array.isArray(dados) || dados.length !== totalCartas) {
+                    return criarCartasPadrao();
+                }
+
+                return dados.map((carta, indice) => ({
+                    id: carta.id || crypto.randomUUID(),
+                    nome: carta.nome || `Carta ${indice + 1}`,
+                    naipe: naipes.includes(carta.naipe) ? carta.naipe : naipes[indice % naipes.length],
+                    imagem: carta.imagem || ""
+                }));
+            } catch {
+                return criarCartasPadrao();
+            }
+        }
+
+        function salvarCartas() {
+            localStorage.setItem(chaveStorage, JSON.stringify(cartas));
+        }
+
+        function renderizarCartas() {
+            mesa.innerHTML = "";
+
+            cartas.forEach((carta, indice) => {
+                const item = modelo.content.cloneNode(true);
+                const artigo = item.querySelector(".carta");
+                const arquivo = item.querySelector(".arquivo");
+                const preview = item.querySelector(".preview");
+                const placeholder = item.querySelector(".placeholder");
+                const nome = item.querySelector(".nome");
+                const naipe = item.querySelector(".naipe");
+                const numero = item.querySelector(".numero");
+
+                artigo.dataset.id = carta.id;
+                artigo.dataset.naipe = carta.naipe;
+                nome.value = carta.nome;
+                naipe.value = carta.naipe;
+                numero.textContent = String(indice + 1).padStart(2, "0");
+
+                if (carta.imagem) {
+                    preview.src = carta.imagem;
+                    preview.alt = carta.nome;
+                    placeholder.classList.add("oculto");
+                }
+
+                arquivo.addEventListener("change", () => {
+                    const imagem = arquivo.files[0];
+
+                    if (!imagem) {
+                        return;
+                    }
+
+                    const leitor = new FileReader();
+                    leitor.addEventListener("load", () => {
+                        carta.imagem = leitor.result;
+                        salvarCartas();
+                        renderizarCartas();
+                    });
+                    leitor.readAsDataURL(imagem);
+                });
+
+                nome.addEventListener("input", () => {
+                    carta.nome = nome.value.trim() || `Carta ${indice + 1}`;
+                    salvarCartas();
+                });
+
+                naipe.addEventListener("change", () => {
+                    carta.naipe = naipe.value;
+                    salvarCartas();
+                    renderizarCartas();
+                });
+
+                mesa.appendChild(item);
+            });
+        }
+
+        function embaralharCartas() {
+            cartas = cartas
+                .map((carta) => ({ carta, ordem: Math.random() }))
+                .sort((a, b) => a.ordem - b.ordem)
+                .map(({ carta }) => carta);
+
+            salvarCartas();
+            renderizarCartas();
+        }
+
+        function limparCartas() {
+            cartas = criarCartasPadrao();
+            salvarCartas();
+            renderizarCartas();
+        }
+
+        botaoEmbaralhar.addEventListener("click", embaralharCartas);
+        botaoLimpar.addEventListener("click", limparCartas);
+        renderizarCartas();
+    </script>
+</body>
+</html>
